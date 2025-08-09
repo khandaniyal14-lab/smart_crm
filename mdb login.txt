@@ -1,0 +1,5 @@
+daniyal
+1234
+mysql root password: root
+
+site name is : mycrm

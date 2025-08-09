@@ -1,0 +1,4 @@
+cd ~/erp-crm-bench
+
+# Activate Python virtual environment
+source ../venv310/bin/activate  
