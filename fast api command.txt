@@ -1,2 +1,27 @@
-uvicorn main:app --reload --port 5000
 
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.\venv\Scripts\Activate.ps1
+uvicorn app:app --host 0.0.0.0 --port 5000
+.\venv\Scripts\Activate.ps1
+
+
+$body = @{
+    data = @{
+        name = "CRM-LEAD-2025-00006"
+        lead_name = "John Smith"
+        company_name = "Tech Solutions Inc"
+        email_id = "john@techsolutions.com"
+    }
+} | ConvertTo-Json
+
+$headers = @{
+    "Content-Type" = "application/json"
+    "X-Secret" = "supersecret"
+}
+
+$response = Invoke-RestMethod -Uri "http://localhost:5000/webhook/lead" `
+    -Method Post `
+    -Headers $headers `
+    -Body $body
+
+$response | Format-List

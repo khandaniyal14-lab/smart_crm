@@ -1,7 +1,7 @@
 starting erpnext
 1. start ubuntu with wsl in windows powershell
-2.activate enviroment with  python3 -m venv env
-ce env/bin/activate
+2.activate enviroment with  create 1. python3 -m venv env
+activate 2. source env/bin/activate
 3.enter bench folder with cd /usr/src/Python-3.10.13
 4.cd my-bench
 5.bench start

@@ -1,9 +1,9 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Depends, Header
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import httpx
+import requests
 
-app = FastAPI()
 
 # Allow React frontend origin
 app.add_middleware(
@@ -18,10 +18,21 @@ class LoginRequest(BaseModel):
     email: str
     password: str
 
+class LeadRequest(BaseModel):
+    contact_name: str
+    email: str
+    status: str = "Open"
+
+ERP_URL = "http://localhost:8000"
+
+def get_sid(sid: str = Header(None)):
+    if not sid:
+        raise HTTPException(status_code=401, detail="Missing ERPNext session ID")
+    return sid
+
 @app.post("/api/login")
 async def login(data: LoginRequest):
     async with httpx.AsyncClient() as client:
-        # ERPNext expects form-encoded data, not JSON
         payload = {
             "usr": data.email,
             "pwd": data.password,
@@ -34,13 +45,11 @@ async def login(data: LoginRequest):
         )
 
         if response.status_code == 200 and "Logged In" in response.text:
-            # Extract session cookie (example)
             cookies = response.cookies
-            session_cookie = cookies.get("sid")  # ERPNext session id cookie name
+            session_cookie = cookies.get("sid")
 
-            # Optionally get user info after login
             user_resp = await client.get(
-                "http://localhost:8000/api/resource/User/" + data.email,
+                f"http://localhost:8000/api/resource/User/{data.email}",
                 cookies=cookies,
             )
             user_data = user_resp.json().get("data", {})
@@ -56,3 +65,54 @@ async def login(data: LoginRequest):
             }
         else:
             raise HTTPException(status_code=401, detail="Invalid credentials")
+
+@app.post("/api/create-lead")
+async def create_lead(data: LeadRequest, sid: str):
+    async with httpx.AsyncClient() as client:
+        payload = {
+            "contact_name": data.contact_name,
+            "email": data.email,
+            "status": data.status
+        }
+       
+        res = await client.post(
+            "http://localhost:8000/api/resource/CRM Lead",  # Your custom DocType name
+            cookies={"sid": sid},
+            json=payload
+        )
+
+        if res.status_code != 200:
+            raise HTTPException(status_code=res.status_code, detail=res.text)
+
+        return res.json()
+
+@app.post("/create-custom-complaint")
+def create_custom_complaint(data: dict, sid: str = Depends(get_sid)):
+    payload = {
+        "subject": data["subject"],
+        "description": data["description"],
+        "priority": data.get("priority", "Medium")
+    }
+    res = requests.post(
+        f"{ERP_URL}/api/resource/CRM Complaint",
+        cookies={"sid": sid},
+        json=payload
+    )
+    return res.json()
+
+
+@app.get("/custom-leads")
+def get_custom_leads(sid: str = Depends(get_sid)):
+    res = requests.get(
+        f"{ERP_URL}/api/resource/CRM Lead?fields=[\"name\",\"contact_name\",\"status\"]",
+        cookies={"sid": sid}
+    )
+    return res.json()
+
+@app.get("/custom-complaints")
+def get_custom_complaints(sid: str = Depends(get_sid)):
+    res = requests.get(
+        f"{ERP_URL}/api/resource/CRM Complaint?fields=[\"name\",\"subject\",\"priority\"]",
+        cookies={"sid": sid}
+    )
+    return res.json()
